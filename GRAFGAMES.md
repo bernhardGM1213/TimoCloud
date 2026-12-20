@@ -1,7 +1,7 @@
-# Branch `grafgames`
+# GrafGames-Änderungen in diesem Fork
 
 Eigene Änderungen für das GrafGames-Netzwerk (Repo TEAMHATA/GrafGames.Core, Betrieb in Docker).
-`master` bleibt identisch mit dem Original TimoCloud/TimoCloud; dieser Branch setzt darauf auf.
+Sie liegen auf `master` (Stand: Original 6.7.11 + die Commits unten; entwickelt im Branch `grafgames`, am 2026-12-20 gemergt).
 
 ## Änderungen gegenüber dem Original (Stand 6.7.11)
 
@@ -32,8 +32,9 @@ Das Jar kommt in GrafGames.Core nach `result/tccore/TimoCloud.jar` und `result/t
 
 ## Original nachziehen
 
-`gh repo sync` scheitert ohne `workflow`-Scope (Original enthält GitHub-Actions-Dateien). Stattdessen per SSH:
+`master` enthält jetzt eigene Commits, also per Merge statt Vorspulen. `gh repo sync` scheitert ohne
+`workflow`-Scope (Original enthält GitHub-Actions-Dateien), deshalb per git und SSH:
 ```sh
-git fetch upstream && git switch master && git merge --ff-only upstream/master && git push origin master
-git switch grafgames && git rebase master   # oder merge
+git remote add upstream https://github.com/TimoCloud/TimoCloud.git   # einmalig
+git fetch upstream && git switch master && git merge upstream/master && git push origin master
 ```
