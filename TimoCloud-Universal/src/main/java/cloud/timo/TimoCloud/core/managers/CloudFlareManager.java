@@ -236,7 +236,7 @@ public class CloudFlareManager implements Listener {
     private DnsRecord addRecord(DnsRecord record) {
         try {
             JsonElement result = request(CLOUDFLARE_API_URL + "zones/" + record.getZone().getId() + "/dns_records", "POST", record.toJson().toString());
-            return result == null ? null : DnsRecord.fromJson(result.getAsJsonObject());
+            return result == null ? null : DnsRecord.fromJson(withZone(result.getAsJsonObject(), record.getZone()));
         } catch (Exception e) {
             TimoCloudCore.getInstance().severe(e);
             return null;
@@ -246,7 +246,7 @@ public class CloudFlareManager implements Listener {
     private DnsRecord updateRecord(DnsRecord existing, DnsRecord record) {
         try {
             JsonElement result = request(CLOUDFLARE_API_URL + "zones/" + existing.getZone().getId() + "/dns_records/" + existing.getId(), "PUT", record.toJson().toString());
-            return result == null ? null : DnsRecord.fromJson(result.getAsJsonObject());
+            return result == null ? null : DnsRecord.fromJson(withZone(result.getAsJsonObject(), existing.getZone()));
         } catch (Exception e) {
             TimoCloudCore.getInstance().severe(e);
             return null;
@@ -309,11 +309,7 @@ public class CloudFlareManager implements Listener {
             JsonArray jsons = result.getAsJsonArray();
             List<JsonObject> records = new ArrayList<>();
             for (JsonElement json : jsons) {
-                JsonObject object = json.getAsJsonObject();
-                // Newer API responses no longer contain the zone; the record belongs to the zone we asked for
-                if (!object.has("zone_id")) object.addProperty("zone_id", zone.getId());
-                if (!object.has("zone_name")) object.addProperty("zone_name", zone.getName());
-                records.add(object);
+                records.add(withZone(json.getAsJsonObject(), zone));
             }
             return records;
         } catch (Exception e) {
@@ -321,6 +317,15 @@ public class CloudFlareManager implements Listener {
             e.printStackTrace();
             return new ArrayList<>();
         }
+    }
+
+    /**
+     * The current CloudFlare API no longer returns zone_id/zone_name with a record. Add them from the zone the request was for.
+     */
+    private static JsonObject withZone(JsonObject record, DnsZone zone) {
+        if (!record.has("zone_id") || record.get("zone_id").isJsonNull()) record.addProperty("zone_id", zone.getId());
+        if (!record.has("zone_name") || record.get("zone_name").isJsonNull()) record.addProperty("zone_name", zone.getName());
+        return record;
     }
 
     private List<DnsRecord> getRecords(DnsZone zone) {
