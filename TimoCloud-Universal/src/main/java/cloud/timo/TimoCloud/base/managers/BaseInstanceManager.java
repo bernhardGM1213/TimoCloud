@@ -58,6 +58,12 @@ public class BaseInstanceManager {
     private boolean startingProxy = false;
     private Integer currentProxyPort = PROXY_PORT_START;
 
+    /**
+     * Last port used by an instance name (e.g. "Proxy-1"). When an instance with the same name is started again,
+     * its old port is reused if it is free. This keeps ports (and therefore DNS SRV records) stable across restarts.
+     */
+    private final Map<String, Integer> lastPortByInstanceName = new HashMap<>();
+
     private boolean downloadingTemplate = false;
 
     public BaseInstanceManager(long millis) {
@@ -242,8 +248,13 @@ public class BaseInstanceManager {
                 throw new ServerStartException("Could not copy TimoCloud.jar into template");
             }
 
-            Integer serverPort = getFreePortCommon(SERVER_PORT_START, currentServerPort, SERVER_PORT_MAX);
-            currentServerPort = serverPort + 1;
+            Integer chosenServerPort = getPreviousPortIfFree(server.getName());
+            if (chosenServerPort == null) {
+                chosenServerPort = getFreePortCommon(SERVER_PORT_START, currentServerPort, SERVER_PORT_MAX);
+                currentServerPort = chosenServerPort + 1;
+            }
+            final Integer serverPort = chosenServerPort;
+            lastPortByInstanceName.put(server.getName(), serverPort);
 
             PublicKey publicKey = new RSAKeyPairRetriever(new File(temporaryDirectory, "plugins/TimoCloud/keys/")).generateKeyPair().getPublic();
 
@@ -459,8 +470,14 @@ public class BaseInstanceManager {
                 throw new ProxyStartException("Could not copy TimoCloud.jar into template");
             }
 
-            Integer proxyPort = getFreePortCommon(PROXY_PORT_START, currentProxyPort, PROXY_PORT_MAX);
-            currentProxyPort = proxyPort + 1;
+            Integer proxyPort = getPreviousPortIfFree(proxy.getName());
+            if (proxyPort == null) {
+                proxyPort = getFreePortCommon(PROXY_PORT_START, currentProxyPort, PROXY_PORT_MAX);
+                currentProxyPort = proxyPort + 1;
+            } else {
+                TimoCloudBase.getInstance().info("Reusing previous port " + proxyPort + " for proxy " + proxy.getName() + ".");
+            }
+            lastPortByInstanceName.put(proxy.getName(), proxyPort);
 
             PublicKey publicKey = new RSAKeyPairRetriever(new File(temporaryDirectory, "plugins/TimoCloud/keys/")).generateKeyPair().getPublic();
             switch (proxyType) {
@@ -615,6 +632,15 @@ public class BaseInstanceManager {
             TimoCloudBase.getInstance().severe("Error while starting proxy " + proxy.getName() + ": " + e.getMessage());
             TimoCloudBase.getInstance().getSocketMessageManager().sendMessage(Message.create().setType(MessageType.BASE_PROXY_NOT_STARTED).setTarget(proxy.getId()));
         }
+    }
+
+    /**
+     * @return the port the instance with this name used last time, if that port is free again; otherwise null
+     */
+    private Integer getPreviousPortIfFree(String instanceName) {
+        Integer previousPort = lastPortByInstanceName.get(instanceName);
+        if (previousPort == null) return null;
+        return isPortFree(previousPort) ? previousPort : null;
     }
 
     private Integer getFreePortCommon(int startPort, int currentPort, int maxPort) throws InstanceStartException {

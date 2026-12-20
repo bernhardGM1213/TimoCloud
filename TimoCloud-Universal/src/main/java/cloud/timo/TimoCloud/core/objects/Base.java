@@ -40,6 +40,14 @@ public class Base implements PublicKeyIdentifiable, Communicatable {
      * When set to "AUTO", the base's public IP address (which is being passed on to servers and proxies running on this base and thereby used by players to connect) will be determined automatically. Otherwise, the given value will be used.
      */
     private String publicIpConfig;
+    /**
+     * Address proxies use to connect to the servers of this base (bases.json key "internalAddress").
+     * "PUBLIC" (default): same as the public address, the original behaviour.
+     * "SOCKET": the address the base connected to the core from.
+     * Otherwise: the given IP address or hostname.
+     * Useful when servers only listen in a private network (e.g. Docker) while the public address is used for DNS.
+     */
+    private String internalIpConfig = "PUBLIC";
 
     public Base(BaseProperties properties) {
         construct(properties);
@@ -93,6 +101,7 @@ public class Base implements PublicKeyIdentifiable, Communicatable {
                     (String) properties.getOrDefault("publicAddress", defaultProperties.getPublicIpConfig()),
                     publicKey
             );
+            this.internalIpConfig = (String) properties.getOrDefault("internalAddress", "PUBLIC");
 
         } catch (Exception e) {
             TimoCloudCore.getInstance().severe("Error while loading server group '" + properties.get("name") + "':");
@@ -108,6 +117,7 @@ public class Base implements PublicKeyIdentifiable, Communicatable {
         properties.put("keepFreeRam", getKeepFreeRam());
         properties.put("maxCpuLoad", getMaxCpuLoad());
         properties.put("publicAddress", getPublicIpConfig());
+        if (!"PUBLIC".equalsIgnoreCase(getInternalIpConfig())) properties.put("internalAddress", getInternalIpConfig());
         properties.put("publicKey", Base64.getEncoder().encodeToString(getPublicKey().getEncoded()));
         return properties;
     }
@@ -204,6 +214,25 @@ public class Base implements PublicKeyIdentifiable, Communicatable {
 
     public InetAddress getPublicAddress() {
         return publicAddress;
+    }
+
+    public String getInternalIpConfig() {
+        return internalIpConfig == null ? "PUBLIC" : internalIpConfig;
+    }
+
+    /**
+     * @return the address proxies should use to reach servers running on this base, see {@link #internalIpConfig}
+     */
+    public InetAddress getInternalAddress() {
+        String config = getInternalIpConfig();
+        if (config.equalsIgnoreCase("PUBLIC")) return getPublicAddress();
+        if (config.equalsIgnoreCase("SOCKET")) return getAddress();
+        try {
+            return InetAddress.getByName(config);
+        } catch (Exception e) {
+            TimoCloudCore.getInstance().severe("Unable to resolve internal address '" + config + "' of base " + getName() + ", using the public address instead.");
+            return getPublicAddress();
+        }
     }
 
     public Base setPublicAddress(InetAddress publicAddress) {

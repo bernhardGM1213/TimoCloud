@@ -36,22 +36,16 @@ public class SrvRecord extends DnsRecord {
 
     @Override
     public JsonObject toJson() {
+        // Current CloudFlare API: full record name (e.g. _minecraft._tcp.example.com) and only these data fields
         return JsonObjectBuilder.create()
-                .setIfNotNull("id", getId())
                 .set("type", getType())
                 .set("name", getName())
-                .set("content", getContent())
                 .set("ttl", getTtl())
-                .set("zone_id", getZone().getId())
-                .set("zone_name", getZone().getName())
                 .set("data", JsonObjectBuilder.create()
                         .set("priority", getPriority())
                         .set("weight", getWeight())
                         .set("port", getPort())
                         .set("target", getTarget())
-                        .set("service", "_minecraft")
-                        .set("proto", "_tcp")
-                        .set("name", getName())
                         .toJsonObject())
                 .toJsonObject();
     }

@@ -63,7 +63,7 @@ public class Server implements Instance, Communicatable {
         this.id = id;
         this.group = group;
         this.base = base;
-        this.address = new InetSocketAddress(base.getPublicAddress(), 0);
+        this.address = new InetSocketAddress(base.getInternalAddress(), 0); // address proxies use to reach this server
         this.onlinePlayers = Collections.synchronizedSet(new HashSet<>());
         this.map = map;
         if (this.map == null) this.map = "";

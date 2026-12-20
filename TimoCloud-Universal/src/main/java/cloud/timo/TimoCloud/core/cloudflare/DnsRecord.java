@@ -28,13 +28,11 @@ public class DnsRecord {
 
     public JsonObject toJson() {
         return JsonObjectBuilder.create()
-                .setIfNotNull("id", getId())
                 .set("type", getType())
                 .set("name", getName())
                 .set("content", getContent())
                 .set("ttl", getTtl())
-                .set("zone_id", getZone().getId())
-                .set("zone_name", getZone().getName())
+                .set("proxied", false) // Minecraft traffic cannot go through the CloudFlare HTTP proxy
                 .toJsonObject();
     }
 
